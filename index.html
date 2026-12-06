@@ -6,7 +6,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="apple-touch-icon" href="favicon.svg">
 <meta name="theme-color" content="#262040">
-<title>光と闇の工房 第1〜9章（本編試作 v0.13.22）</title>
+<title>光と闇の工房 第1〜9章＋日常編（v0.14.0）</title>
 <style>
   :root{
     --ink:#35322a; --paper:#fcfaf1; --card:#fffefa; --line:#ddd3b8;
@@ -154,6 +154,11 @@
       <h2>集落の依頼</h2>
       <div id="requestList"></div>
     </div>
+    <div class="panel" id="dailyPanel" style="display:none;">
+      <h2>日常の依頼（双月の工房）</h2>
+      <p class="hint">峠が開いてから、光の集落と闇の集落の両方から、工房に小さな頼みが届くようになった。期限はない。作れる時に、作ればいい。</p>
+      <div id="dailyList"></div>
+    </div>
   </section>
 
   <button class="bigbtn" id="restBtn" style="background:#7a6a4f;">今日は休む（次の日へ）</button>
@@ -187,8 +192,7 @@
   <div class="toast" id="toast"><div class="t-title"></div><div class="t-sub"></div></div>
 </main>
 
-<script type="application/json" id="gamedata">
-{
+<script type="application/json" id="gamedata">{
   "items": {
     "log": {
       "name": "白樺の原木",
@@ -416,6 +420,22 @@
       "name": "薄明の灯",
       "icon": "灯",
       "group": "品物"
+    },
+    "usuandon": {
+      "name": "薄明の行灯",
+      "desc": "薄明材の枠に星暮れの布を張った行灯。家の中を、光でも闇でもない色で照らす。"
+    },
+    "usuwinlamp": {
+      "name": "薄明の窓灯",
+      "desc": "薄明の小灯りに星粉ガラスのカバーを付けた、窓辺の灯。"
+    },
+    "usukouro": {
+      "name": "薄明の香炉",
+      "desc": "薄明材の香炉。宵明かりの香油を焚くと、境の香りが静かに広がる。"
+    },
+    "usufuurin": {
+      "name": "薄明の風鈴",
+      "desc": "薄明材と星粉ガラスの風鈴。峠の風で、かすかに光りながら鳴る。"
     }
   },
   "gatherPerDay": 3,
@@ -1052,6 +1072,59 @@
       "stage": "合流",
       "group": "境界の混合",
       "chapter": 9
+    },
+    {
+      "id": "r_usuandon",
+      "out": "usuandon",
+      "in": {
+        "usumai": 1,
+        "hoshi": 1
+      },
+      "group": "境界の混合",
+      "stage": "合流",
+      "station": "lab",
+      "chapter": 9,
+      "daily": true
+    },
+    {
+      "id": "r_usuwinlamp",
+      "out": "usuwinlamp",
+      "in": {
+        "usumilamp": 1,
+        "starglass": 1
+      },
+      "group": "境界の混合",
+      "stage": "合流",
+      "station": "lab",
+      "chapter": 9,
+      "daily": true
+    },
+    {
+      "id": "r_usukouro",
+      "out": "usukouro",
+      "in": {
+        "usumai": 1,
+        "yoakari": 1,
+        "hoshi": 1
+      },
+      "group": "境界の混合",
+      "stage": "合流",
+      "station": "lab",
+      "chapter": 9,
+      "daily": true
+    },
+    {
+      "id": "r_usufuurin",
+      "out": "usufuurin",
+      "in": {
+        "usumai": 1,
+        "starglass": 1
+      },
+      "group": "境界の混合",
+      "stage": "合流",
+      "station": "lab",
+      "chapter": 9,
+      "daily": true
     }
   ],
   "requests": [
@@ -1719,8 +1792,7 @@
       "doneText": "峠の上に、双月の工房が建った。\n壁は光の側の白木、屋根は闇の側の影木。窓には星粉ガラスと影硝子が、並んで入っている。\n両側の集落から、職人と、職人の卵たちが集まってきた。ここは、どちらの側でもない場所。両方の側の場所だ。"
     }
   ]
-}
-</script>
+}</script>
 
 <script>
 const HERO = 'リメル';
@@ -1738,7 +1810,7 @@ function freshState(){
     requestsDone: {}, rebuildDone: {},
     benchUnlocked: false, greenhouseUnlocked: false, greenhouseNew: false, atelierUnlocked: false, ch2Started: false, resonanceSeen: false, ch2Cleared: false, ch3Started: false, ch3IntroSeen: false, ch3Cleared: false, ch4Started: false, ch4Cleared: false, ch5Started: false, ch5Cleared: false, ch6Started: false, ch6Cleared: false, ch7Started: false, ch7Cleared: false, labUnlocked: false, ch8Started: false, ch8Cleared: false, ch9Started: false, ch9Cleared: false, sougetsuUnlocked: false, recipeFilter: "all", showDoneRebuilds: false, showDoneRequests: false, pharmacyUnlocked: false, forgeUnlocked: false, dbenchUnlocked: false, dgreenhouseUnlocked: false, dgreenhouseNew: false, darkStarted: false, boundaryStarted: false, storyImg: '',
     shopName: '', furnaceSeen: false, chapterCleared: false,
-    lastMade: '', story: ''
+    lastMade: '', story: '', dailyStarted: false, dailyDone: 0, dailyOffers: [], dailyMile: {}
   };
 }
 function save(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }catch(e){} }
@@ -1910,6 +1982,7 @@ function setStory(t){ S.story = t; save(); render(); }
 
 function inDarkRoute(){ return S.ch4Started && !S.boundaryStarted; }
 function recipeVisible(r){
+  if(r.daily && !S.dailyStarted) return false;
   if(r.chapter === 5 && !S.ch5Started) return false;
   if(r.chapter === 6 && !S.ch6Started) return false;
   if(r.chapter === 7 && !S.ch7Started) return false;
@@ -2096,6 +2169,56 @@ function nameShop(){
   S.shopName = (n && n.trim()) ? n.trim() : '名もない工房';
   save(); render();
 }
+
+const DAILY_POOL = [
+  {id: 'dq_marlo', giver: 'パン屋のマーロ', title: '夕方の店灯り', need: {usuandon: 1}, text: '夕方の店は薄暗くてね。薄明の行灯があれば、閉店まで明るいんだけど。', done: '「まあ、やさしい色……。夕方の店が、昼の続きみたいになったわ」'},
+  {id: 'dq_yuno', giver: 'ユノ', title: '塔守の窓辺', need: {usuwinlamp: 1}, text: '塔の詰所の窓辺に、小さな灯がほしいんです。当番の夜が、少しだけ心強いから。', done: '「ありがとうございます。……今夜の当番、この灯と一緒に登ります」'},
+  {id: 'dq_selen', giver: 'セレン', title: '小部屋の香り', need: {usukouro: 1}, text: '灯台の小部屋に、香炉を一つ。長く閉ざされていた部屋には、静かな香りが要る。', done: '「……いい香りだ。この部屋にも、ようやく日常が戻ってきた」'},
+  {id: 'dq_noa', giver: 'ノア', title: '集会所の風鈴', need: {usufuurin: 1}, text: '宵の集落の集会所に、薄明の風鈴を吊るしたい。峠の風が、ここまで届くように。', done: '「風のたび、かすかに光って鳴るんだ。集落のみんな、足を止めて聞いてるよ」'},
+  {id: 'dq_garudo', giver: 'ガルド', title: '定期便の積み荷', need: {usumilamp: 2}, text: '薄明の小灯りは両側で評判でな。定期便で運ぶ分を、二つ頼めるか。', done: '「毎回すぐ売り切れる。あんたの工房は、峠の名物になったな」'},
+  {id: 'dq_mira', giver: 'ミラ', title: '灯芯の備え', need: {usushin: 2}, text: '薬房の灯の替え芯が要るの。薄明の灯芯を二つ、備えに置いておきたい。', done: '「これでしばらく安心。……先代の頃の薬房も、こんなふうに両側の品が並んでたのかもね」'},
+  {id: 'dq_harriet', giver: 'ハリエット', title: '温室の夜灯り', need: {usumilamp: 1}, text: '温室の夜回りに、薄明の小灯りが要るの。苔が夜にどう育つか、見ておきたいから。', done: '「まあ、苔が薄明の色に光ってる……。夜の温室も、悪くないわね」'},
+  {id: 'dq_merchant', giver: '商人', title: '店先の目印', need: {usuandon: 1}, text: '峠を行く旅人に、うちの店の目印を。薄明の行灯なら、遠くからでも分かる。', done: '「昨夜も旅人が、この灯を目当てに来てくれたよ。いい目印だ」'},
+  {id: 'dq_mira2', giver: 'ミラ', title: '薬房の香油', need: {yoakari: 2}, text: '宵明かりの香油は、よく眠れるって評判でね。薬房の分を二つ頼めるかしら。', done: '「ありがとう。闇の薬も光の薬も、同じ棚に並ぶようになったのね」'},
+  {id: 'dq_yuno2', giver: 'ユノ', title: '見習いへの贈り物', need: {hoshi: 2}, text: '新しい見習いに、星暮れの布で道具袋を作ってあげたくて。二枚、分けてもらえませんか。', done: '「見習い、とても喜んでいました。いつかあの子にも、工房の話をしてあげてください」'},
+  {id: 'dq_selen2', giver: 'セレン', title: '星粉ガラスの補充', need: {starglass: 2}, text: '灯台の予備のガラスが要る。星粉ガラスを二枚、頼めるか。', done: '「助かる。灯台の灯は、もう消えたりしない」'},
+  {id: 'dq_joint', giver: '両集落の合同市', title: '合同市の飾り灯', need: {usuandon: 1, usufuurin: 1}, text: '峠の合同市に、行灯と風鈴を飾りたい。両側の職人の品が並ぶ、初めての市だから。', done: '「市の夜、行灯の色と風鈴の音で、両側の人たちが同じ場所に立っていた」'}
+];
+const DAILY_STORIES = [
+  'ガルドの定期便が、峠を越えてきた。積み荷の隙間に、闇側の焼き菓子が入っていた。ノアからの差し入れらしい。',
+  '今朝の峠は霧。双月の工房の灯が、霧の中でぼんやりと滲んでいた。道に迷う人も、もういない。',
+  'ユノから手紙が届いた。塔の灯は元気だという。当番の夜に、窓灯の色が心強いらしい。',
+  'セレンが灯台の点検に来た帰り、工房に寄って茶を飲んでいった。先代の話を、少しだけ聞けた。',
+  '宵の集落の集会所で、風鈴の音が聞こえた気がした。峠の風は、両側の集落を通っていく。',
+  '温室の陽光苔が、薄明の色に光るようになってきた。ハリエットは「境の苔だね」と笑っていた。',
+  '今日は依頼のない、静かな日。炉の火を見ながら、工房の棚を少しだけ整えた。',
+  '塔の灯と灯台の灯が、今夜も応え合っている。双月の工房の窓から、両方見えた。'
+];
+const DAILY_MILE = {
+  3: '――納めた品が、少しずつ両側の暮らしに混ざっていく。峠の定期便では、工房の品が「薄明印」と呼ばれ始めたらしい。',
+  7: '――峠で初めての合同市が開かれた。光の集落の焼き菓子と、闇の集落の織物が、同じ棚に並んだ。リメルの作った行灯が、市の入口を照らしていた。',
+  12: '――セレンから、短い手紙が届いた。「先代が夢見たのは、たぶん、こういう毎日だ」。手紙は、日誌の棚に大切にしまった。',
+  20: '――工房の看板の横に、いつの間にか小さな板が増えていた。ガルドの字で「薄明の品、作ります」とある。両側の集落の人たちが、笑いながら見上げていた。'
+};
+function fillDailyOffers(){
+  if(!S.dailyStarted) return;
+  const pool = DAILY_POOL.map(d => d.id).filter(id => S.dailyOffers.indexOf(id) < 0);
+  while(S.dailyOffers.length < 3 && pool.length){
+    const i = Math.floor(Math.random() * pool.length);
+    S.dailyOffers.push(pool.splice(i, 1)[0]);
+  }
+}
+function doDaily(id){
+  const d = DAILY_POOL.find(x => x.id === id);
+  if(!d || !canPay(d.need)) return;
+  pay(d.need);
+  S.dailyOffers = S.dailyOffers.filter(x => x !== id);
+  S.dailyDone++;
+  showToast('日常の依頼を納品', d.giver + '「' + d.title + '」');
+  let t = d.done;
+  if(DAILY_MILE[S.dailyDone]) t += '\n\n' + DAILY_MILE[S.dailyDone];
+  setStory(t);
+}
 function doRest(){
   S.day++; S.gathersLeft = DATA.gatherPerDay;
   S.storyImg = '';
@@ -2103,6 +2226,17 @@ function doRest(){
   startCh2IfReady(); startCh3IfReady(); startCh4IfReady(); startCh5IfReady(); startCh6IfReady(); startCh7IfReady(); startCh8IfReady(); startCh9IfReady();
   const __after = [S.ch2Started,S.ch3Started,S.ch4Started,S.ch5Started,S.ch6Started,S.ch7Started,S.ch8Started,S.ch9Started].join();
   if(__before !== __after){ render(); return; }
+  if(S.ch9Cleared){
+    if(!S.dailyStarted){
+      S.dailyStarted = true;
+      fillDailyOffers();
+      setStory('――日常編「双月の工房の毎日」。\n開所の夜から、数日が過ぎた。峠の行き来は日常になり、ガルドの定期便は工房の前を通るようになった。\n今朝、工房の扉に二通の手紙が挟まっていた。一通は光の集落から、もう一通は闇の集落から。どちらも、小さな頼みごとだった。\n――双月の工房は、両側から依頼が届く、唯一の工房になった。');
+      return;
+    }
+    fillDailyOffers();
+    setStory(DAILY_STORIES[S.day % DAILY_STORIES.length]);
+    return;
+  }
   if(S.ch3Started && !S.ch3IntroSeen){
     S.ch3IntroSeen = true;
     setStory('――第3章「塔の光」。\nユノと一緒に、塔の点検に登った。灯の台座は傷み、支えの木も古くなっている。\n「陽光灯を据えて、台座を補強して、反射板で光を遠くまで届ける。……点灯式は、集落のみんなで」\n塔の修復が、集落からの頼みとして届いた。');
@@ -2123,7 +2257,8 @@ function goalHint(){
     if(r) goals.push('第2章の目標「陽光灯を作る」：' + needText(r.in));
   }
   if(goals.length) return '目安 ― ' + goals.join(' ／ ');
-  if(S.ch9Cleared) return '本編完結。クリア後の日常は、次回更新で開放されます。';
+  if(S.dailyStarted) return '日常編 ― 今日の依頼：' + S.dailyOffers.length + '件／これまでに納めた品：' + S.dailyDone + '件。期限はないから、作れる時に作ればいい。';
+  if(S.ch9Cleared) return '本編完結。工房の日常は、明日の朝から始まります。';
   if(S.ch9Started) return '第9章の目標：双月の工房の建設と、薄明の灯を作る。';
   if(S.ch8Cleared) return '第8章クリア。次は第9章「双月の工房」。';
   if(S.ch8Started) return '第8章の目標：灯台の小部屋の整理と、試作の薄明灯を作る。';
@@ -2175,6 +2310,30 @@ function render(){
   document.getElementById('goalHint').textContent = goalHint();
   document.getElementById('tabGather').textContent = '採集' + ((S.greenhouseNew || S.dgreenhouseNew) ? ' ！' : '');
   document.getElementById('presetBtn').style.display = (!S.chapterCleared && S.crafted === 0) ? '' : 'none';
+
+  const dp = document.getElementById('dailyPanel');
+  dp.style.display = S.dailyStarted ? '' : 'none';
+  if(S.dailyStarted){
+    const dl = document.getElementById('dailyList');
+    dl.innerHTML = '';
+    if(!S.dailyOffers.length){
+      dl.innerHTML = '<p class="hint">今日の依頼は全部納めた。新しい手紙は、また明日の朝に届く。</p>';
+    }
+    S.dailyOffers.forEach(id => {
+      const d = DAILY_POOL.find(x => x.id === id);
+      if(!d) return;
+      const row = document.createElement('div'); row.className = 'row';
+      const left = document.createElement('div');
+      left.innerHTML = '<div>' + d.giver + '「' + d.title + '」</div><div class="need">' + d.text + '</div><div class="need">必要：' + needText(d.need) + '</div>';
+      row.appendChild(left);
+      const btns = document.createElement('div'); btns.className = 'btns';
+      const needItem = Object.keys(d.need)[0];
+      const bg = document.createElement('button'); bg.className = 'sub'; bg.textContent = '作り方'; bg.onclick = () => gotoRecipe(needItem);
+      const btn = document.createElement('button'); btn.textContent = '納品する'; btn.disabled = !canPay(d.need); btn.onclick = () => doDaily(d.id);
+      btns.appendChild(bg); btns.appendChild(btn); row.appendChild(btns);
+      dl.appendChild(row);
+    });
+  }
 
   const invBox = document.getElementById('invBox');
   invBox.innerHTML = '';
